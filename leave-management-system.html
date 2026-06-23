@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LeaveSync — Smart Leave Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --indigo:     #6366f1;
+  --indigo-h:   #4f46e5;
+  --indigo-glow:rgba(99,102,241,0.35);
+  --teal:       #14b8a6;
+  --rose:       #f43f5e;
+  --amber:      #f59e0b;
+  --emerald:    #10b981;
+
+  /* Dark theme */
+  --bg:         #0b0f1a;
+  --bg2:        #111827;
+  --bg3:        #1a2035;
+  --surface:    rgba(255,255,255,0.05);
+  --surface-h:  rgba(255,255,255,0.09);
+  --border:     rgba(255,255,255,0.08);
+  --text:       #f1f5f9;
+  --text-muted: #94a3b8;
+  --text-dim:   #64748b;
+
+  --radius:     14px;
+  --radius-sm:  8px;
+  --shadow:     0 8px 32px rgba(0,0,0,0.4);
+  --transition: 0.22s cubic-bezier(0.4,0,0.2,1);
+}
+[data-theme="light"] {
+  --bg:         #f0f4ff;
+  --bg2:        #e8edf8;
+  --bg3:        #ffffff;
+  --surface:    rgba(255,255,255,0.7);
+  --surface-h:  rgba(255,255,255,0.9);
+  --border:     rgba(99,102,241,0.15);
+  --text:       #1e293b;
+  --text-muted: #475569;
+  --text-dim:   #94a3b8;
+  --shadow:     0 4px 24px rgba(99,102,241,0.12);
+}
+
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  transition:background var(--transition),color var(--transition);
+  overflow-x:hidden;
+}
+a{text-decoration:none;color:inherit}
+button{cursor:pointer;font-family:inherit}
+input,select,textarea{font-family:inherit}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--indigo);border-radius:3px}
+
+/* ═══════════════════════════════════════════
+   PAGE SYSTEM
+═══════════════════════════════════════════ */
+.page{display:none}
+.page.active{display:block}
+
+/* ═══════════════════════════════════════════
+   GLASSMORPHISM CARD
+═══════════════════════════════════════════ */
+.glass{
+  background:var(--surface);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+.glass-hover{transition:all var(--transition)}
+.glass-hover:hover{
+  background:var(--surface-h);
+  transform:translateY(-2px);
+  box-shadow:0 16px 48px rgba(0,0,0,0.3),0 0 0 1px var(--indigo-glow);
+}
+
+/* ═══════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════ */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  padding:0 2rem;
+  height:64px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(11,15,26,0.85);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  transition:background var(--transition);
+}
+[data-theme="light"] .nav{background:rgba(240,244,255,0.85)}
+.nav-brand{
+  display:flex;align-items:center;gap:10px;
+  font-weight:700;font-size:1.2rem;
+  background:linear-gradient(135deg,var(--indigo),var(--teal));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.nav-brand .logo-icon{
+  width:34px;height:34px;border-radius:10px;
+  background:linear-gradient(135deg,var(--indigo),var(--teal));
+  display:flex;align-items:center;justify-content:center;
+  font-size:.9rem;color:#fff;
+  box-shadow:0 4px 12px var(--indigo-glow);
+}
+.nav-actions{display:flex;align-items:center;gap:12px}
+.theme-toggle{
+  width:38px;height:38px;border-radius:10px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--text-muted);font-size:.85rem;
+  display:flex;align-items:center;justify-content:center;
+  transition:all var(--transition);
+}
+.theme-toggle:hover{color:var(--indigo);background:var(--surface-h);border-color:var(--indigo)}
+
+/* ═══════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════ */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:.55rem 1.25rem;border-radius:var(--radius-sm);
+  font-size:.875rem;font-weight:600;border:none;
+  transition:all var(--transition);white-space:nowrap;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--indigo),var(--indigo-h));
+  color:#fff;box-shadow:0 4px 14px var(--indigo-glow);
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 20px var(--indigo-glow)}
+.btn-outline{
+  background:transparent;color:var(--text-muted);
+  border:1px solid var(--border);
+}
+.btn-outline:hover{border-color:var(--indigo);color:var(--indigo);background:rgba(99,102,241,.08)}
+.btn-success{background:linear-gradient(135deg,var(--emerald),#059669);color:#fff}
+.btn-success:hover{opacity:.9;transform:translateY(-1px)}
+.btn-danger{background:linear-gradient(135deg,var(--rose),#e11d48);color:#fff}
+.btn-danger:hover{opacity:.9;transform:translateY(-1px)}
+.btn-sm{padding:.35rem .85rem;font-size:.78rem}
+.btn-lg{padding:.85rem 2rem;font-size:1rem;border-radius:var(--radius)}
+
+/* ═══════════════════════════════════════════
+   BADGES
+═══════════════════════════════════════════ */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 10px;border-radius:20px;font-size:.72rem;font-weight:600;
+  letter-spacing:.3px;text-transform:uppercase;
+}
+.badge-pending{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+.badge-approved{background:rgba(16,185,129,.15);color:var(--emerald);border:1px solid rgba(16,185,129,.3)}
+.badge-rejected{background:rgba(244,63,94,.15);color:var(--rose);border:1px solid rgba(244,63,94,.3)}
+
+/* ═══════════════════════════════════════════
+   FORM ELEMENTS
+═══════════════════════════════════════════ */
+.form-group{margin-bottom:1.1rem}
+.form-label{display:block;font-size:.8rem;font-weight:600;color:var(--text-muted);margin-bottom:.45rem;letter-spacing:.3px;text-transform:uppercase}
+.form-control{
+  width:100%;padding:.7rem 1rem;border-radius:var(--radius-sm);
+  background:var(--bg2);border:1px solid var(--border);
+  color:var(--text);font-size:.875rem;
+  transition:all var(--transition);outline:none;
+}
+.form-control:focus{border-color:var(--indigo);box-shadow:0 0 0 3px rgba(99,102,241,.18)}
+.form-control::placeholder{color:var(--text-dim)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media(max-width:600px){.form-row{grid-template-columns:1fr}}
+
+/* ═══════════════════════════════════════════
+   STATS CARDS
+═══════════════════════════════════════════ */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:1.5rem}
+.stat-card{
+  padding:1.3rem;border-radius:var(--radius);
+  background:var(--surface);border:1px solid var(--border);
+  transition:all var(--transition);position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:-20px;right:-20px;
+  width:80px;height:80px;border-radius:50%;
+  opacity:.12;
+}
+.stat-card.indigo::before{background:var(--indigo)}
+.stat-card.emerald::before{background:var(--emerald)}
+.stat-card.amber::before{background:var(--amber)}
+.stat-card.rose::before{background:var(--rose)}
+.stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 32px rgba(0,0,0,.3)}
+.stat-icon{
+  width:40px;height:40px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;margin-bottom:.85rem;
+}
+.stat-icon.indigo{background:rgba(99,102,241,.18);color:var(--indigo)}
+.stat-icon.emerald{background:rgba(16,185,129,.18);color:var(--emerald)}
+.stat-icon.amber{background:rgba(245,158,11,.18);color:var(--amber)}
+.stat-icon.rose{background:rgba(244,63,94,.18);color:var(--rose)}
+.stat-value{font-size:1.85rem;font-weight:800;line-height:1;font-family:'JetBrains Mono',monospace}
+.stat-label{font-size:.75rem;color:var(--text-muted);margin-top:.3rem;font-weight:500}
+.stat-trend{font-size:.7rem;margin-top:.4rem}
+.stat-trend.up{color:var(--emerald)}.stat-trend.down{color:var(--rose)}
+
+/* ═══════════════════════════════════════════
+   TABLES
+═══════════════════════════════════════════ */
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+thead th{
+  padding:.85rem 1rem;font-size:.73rem;font-weight:700;
+  color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;
+  background:rgba(255,255,255,.03);border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+tbody td{
+  padding:.85rem 1rem;font-size:.85rem;border-bottom:1px solid var(--border);
+  color:var(--text);vertical-align:middle;
+}
+tbody tr:last-child td{border-bottom:none}
+tbody tr{transition:background var(--transition)}
+tbody tr:hover{background:rgba(99,102,241,.05)}
+[data-theme="light"] thead th{background:rgba(99,102,241,.05)}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+#toast-container{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;display:flex;flex-direction:column;gap:10px}
+.toast{
+  min-width:260px;padding:.9rem 1.2rem;border-radius:var(--radius-sm);
+  display:flex;align-items:center;gap:12px;font-size:.85rem;font-weight:500;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+  animation:slideInRight .3s ease forwards;
+  backdrop-filter:blur(12px);
+  border-left:3px solid;
+}
+.toast-success{background:rgba(16,185,129,.12);border-color:var(--emerald);color:var(--emerald)}
+.toast-error{background:rgba(244,63,94,.12);border-color:var(--rose);color:var(--rose)}
+.toast-info{background:rgba(99,102,241,.12);border-color:var(--indigo);color:var(--indigo)}
+.toast-warning{background:rgba(245,158,11,.12);border-color:var(--amber);color:var(--amber)}
+@keyframes slideInRight{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideOut{to{transform:translateX(120%);opacity:0}}
+
+/* ═══════════════════════════════════════════
+   SIDEBAR LAYOUT (DASHBOARDS)
+═══════════════════════════════════════════ */
+.dash-layout{display:flex;min-height:100vh;padding-top:64px}
+.sidebar{
+  width:240px;flex-shrink:0;
+  background:var(--bg2);border-right:1px solid var(--border);
+  position:fixed;top:64px;bottom:0;left:0;
+  overflow-y:auto;transition:transform var(--transition);z-index:500;
+  padding:1.5rem 0;
+}
+.sidebar-item{
+  display:flex;align-items:center;gap:12px;
+  padding:.7rem 1.4rem;margin:2px .7rem;border-radius:var(--radius-sm);
+  font-size:.85rem;font-weight:500;color:var(--text-muted);
+  transition:all var(--transition);cursor:pointer;
+}
+.sidebar-item:hover{color:var(--text);background:var(--surface)}
+.sidebar-item.active{color:var(--indigo);background:rgba(99,102,241,.12);font-weight:600}
+.sidebar-item i{width:18px;text-align:center;font-size:.9rem}
+.sidebar-section{
+  font-size:.65rem;font-weight:700;color:var(--text-dim);
+  letter-spacing:.6px;text-transform:uppercase;
+  padding:.9rem 1.4rem .3rem;
+}
+.dash-content{margin-left:240px;flex:1;padding:2rem}
+@media(max-width:900px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:none}
+  .dash-content{margin-left:0}
+}
+.mobile-sidebar-btn{
+  display:none;position:fixed;bottom:1.5rem;left:1.5rem;z-index:600;
+  width:46px;height:46px;border-radius:12px;
+  background:var(--indigo);color:#fff;border:none;font-size:1.1rem;
+  box-shadow:0 4px 14px var(--indigo-glow);
+}
+@media(max-width:900px){.mobile-sidebar-btn{display:flex;align-items:center;justify-content:center}}
+
+/* ═══════════════════════════════════════════
+   SECTION TITLE
+═══════════════════════════════════════════ */
+.section-header{margin-bottom:1.5rem}
+.section-title{font-size:1.4rem;font-weight:800;letter-spacing:-.3px}
+.section-sub{font-size:.85rem;color:var(--text-muted);margin-top:.25rem}
+
+/* ═══════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════ */
+.modal-overlay{
+  position:fixed;inset:0;z-index:2000;
+  background:rgba(0,0,0,.65);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity var(--transition);padding:1rem;
+}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal-box{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius);box-shadow:0 24px 80px rgba(0,0,0,.5);
+  width:100%;max-width:520px;
+  transform:scale(.95);transition:transform var(--transition);
+}
+.modal-overlay.open .modal-box{transform:none}
+.modal-header{
+  padding:1.3rem 1.5rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.modal-title{font-size:1rem;font-weight:700}
+.modal-close{background:none;border:none;color:var(--text-muted);font-size:1.1rem;transition:color var(--transition)}
+.modal-close:hover{color:var(--rose)}
+.modal-body{padding:1.5rem}
+.modal-footer{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;gap:.75rem;justify-content:flex-end}
+
+/* ═══════════════════════════════════════════
+   LOADING SPINNER
+═══════════════════════════════════════════ */
+.spinner{
+  width:40px;height:40px;border:3px solid var(--border);
+  border-top-color:var(--indigo);border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-overlay{
+  position:fixed;inset:0;z-index:9998;
+  background:var(--bg);display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:1rem;
+}
+.loading-overlay.hidden{display:none}
+
+/* ═══════════════════════════════════════════
+   NOTIFICATION PANEL
+═══════════════════════════════════════════ */
+.notif-panel{
+  position:absolute;top:calc(100% + 8px);right:0;width:320px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);z-index:1100;
+  display:none;
+}
+.notif-panel.open{display:block}
+.notif-header{padding:.9rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.notif-header h4{font-size:.85rem;font-weight:700}
+.notif-item{
+  padding:.75rem 1rem;border-bottom:1px solid var(--border);
+  cursor:pointer;transition:background var(--transition);
+}
+.notif-item:hover{background:var(--surface)}
+.notif-item:last-child{border:none}
+.notif-dot{
+  width:8px;height:8px;border-radius:50%;background:var(--indigo);
+  flex-shrink:0;margin-top:4px;
+}
+.notif-text{font-size:.8rem;color:var(--text-muted)}
+.notif-text strong{color:var(--text);display:block;margin-bottom:2px}
+.notif-time{font-size:.7rem;color:var(--text-dim);margin-top:2px}
+
+/* ═══════════════════════════════════════════
+   CALENDAR
+═══════════════════════════════════════════ */
+.calendar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.cal-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:1rem 1.2rem;border-bottom:1px solid var(--border);
+}
+.cal-title{font-size:.9rem;font-weight:700}
+.cal-nav{background:none;border:none;color:var(--text-muted);font-size:.9rem;padding:.3rem;transition:color var(--transition);cursor:pointer}
+.cal-nav:hover{color:var(--indigo)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--border)}
+.cal-day-name{
+  background:var(--bg2);padding:.5rem;
+  font-size:.65rem;font-weight:700;color:var(--text-dim);
+  text-align:center;text-transform:uppercase;
+}
+.cal-day{
+  background:var(--bg2);padding:.4rem;
+  font-size:.78rem;text-align:center;cursor:pointer;
+  transition:background var(--transition);min-height:36px;
+  display:flex;flex-direction:column;align-items:center;
+}
+.cal-day:hover{background:var(--surface-h)}
+.cal-day.today span{
+  width:24px;height:24px;border-radius:50%;
+  background:var(--indigo);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:.72rem;
+}
+.cal-day.has-leave{background:rgba(99,102,241,.08)}
+.cal-day.other-month{opacity:.3}
+.cal-dot{width:5px;height:5px;border-radius:50%;background:var(--indigo);margin-top:2px}
+
+/* ═══════════════════════════════════════════
+   AVATAR
+═══════════════════════════════════════════ */
+.avatar{
+  width:40px;height:40px;border-radius:50%;
+  background:linear-gradient(135deg,var(--indigo),var(--teal));
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:.85rem;color:#fff;flex-shrink:0;
+}
+.avatar-lg{width:72px;height:72px;font-size:1.5rem}
+
+/* ═══════════════════════════════════════════
+   CHART CONTAINER
+═══════════════════════════════════════════ */
+.chart-card{padding:1.3rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.chart-title{font-size:.85rem;font-weight:700;margin-bottom:1rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.3px}
+
+/* ═══════════════════════════════════════════
+   SEARCH + FILTER BAR
+═══════════════════════════════════════════ */
+.filter-bar{
+  display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;
+  margin-bottom:1.2rem;
+}
+.search-wrap{position:relative;flex:1;min-width:200px}
+.search-wrap i{position:absolute;left:.85rem;top:50%;transform:translateY(-50%);color:var(--text-dim);font-size:.8rem}
+.search-wrap input{padding-left:2.2rem}
+
+/* ═══════════════════════════════════════════
+   PROFILE CARD
+═══════════════════════════════════════════ */
+.profile-card{
+  padding:2rem;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);text-align:center;
+}
+.profile-name{font-size:1.1rem;font-weight:700;margin:1rem 0 .25rem}
+.profile-role{font-size:.8rem;color:var(--text-muted)}
+.profile-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin:1.2rem 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:1rem 0}
+.profile-stat-val{font-size:1.3rem;font-weight:800;font-family:'JetBrains Mono',monospace}
+.profile-stat-lbl{font-size:.7rem;color:var(--text-muted)}
+.profile-edit-btn{width:100%}
+
+/* ═══════════════════════════════════════════
+   LANDING — HERO
+═══════════════════════════════════════════ */
+#page-landing{background:var(--bg)}
+.hero{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  padding:8rem 2rem 4rem;position:relative;overflow:hidden;text-align:center;
+}
+.hero-orb{
+  position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none;
+  animation:float 8s ease-in-out infinite;
+}
+.hero-orb-1{width:500px;height:500px;background:radial-gradient(circle,rgba(99,102,241,.35),transparent 70%);top:-100px;left:-150px}
+.hero-orb-2{width:400px;height:400px;background:radial-gradient(circle,rgba(20,184,166,.25),transparent 70%);bottom:-80px;right:-100px;animation-delay:4s}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-30px)}}
+.hero-inner{position:relative;z-index:1;max-width:760px;margin:0 auto}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:.4rem 1rem;border-radius:20px;
+  background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.3);
+  font-size:.75rem;font-weight:600;color:var(--indigo);
+  margin-bottom:1.8rem;
+}
+.hero-badge span{width:6px;height:6px;border-radius:50%;background:var(--indigo);animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.hero-title{
+  font-size:clamp(2.4rem,6vw,4rem);font-weight:800;line-height:1.1;
+  letter-spacing:-.04em;margin-bottom:1.2rem;
+}
+.hero-title .gradient{
+  background:linear-gradient(135deg,var(--indigo),var(--teal));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-desc{font-size:1.05rem;color:var(--text-muted);max-width:560px;margin:0 auto 2.5rem;line-height:1.7}
+.hero-actions{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.hero-scroll{
+  position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:.5rem;
+  font-size:.72rem;color:var(--text-dim);animation:bounce 2s infinite;
+}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-8px)}}
+
+/* FEATURES */
+.section{padding:5rem 2rem}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.2rem;max-width:1100px;margin:2.5rem auto 0}
+.feature-card{
+  padding:1.8rem;border-radius:var(--radius);
+  background:var(--surface);border:1px solid var(--border);
+  transition:all var(--transition);
+}
+.feature-card:hover{border-color:var(--indigo);transform:translateY(-4px);box-shadow:0 16px 40px rgba(99,102,241,.12)}
+.feature-icon{
+  width:48px;height:48px;border-radius:12px;
+  background:linear-gradient(135deg,var(--indigo),var(--indigo-h));
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;color:#fff;margin-bottom:1rem;
+  box-shadow:0 4px 12px var(--indigo-glow);
+}
+.feature-title{font-size:1rem;font-weight:700;margin-bottom:.5rem}
+.feature-desc{font-size:.84rem;color:var(--text-muted);line-height:1.6}
+.section-label{
+  font-size:.72rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;
+  color:var(--indigo);text-align:center;margin-bottom:.75rem;
+}
+.section-title-lg{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800;text-align:center;letter-spacing:-.03em}
+
+/* ABOUT */
+.about-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;max-width:1000px;margin:0 auto}
+@media(max-width:700px){.about-grid{grid-template-columns:1fr}}
+.about-visual{
+  border-radius:var(--radius);padding:2.5rem;
+  background:linear-gradient(135deg,rgba(99,102,241,.1),rgba(20,184,166,.08));
+  border:1px solid rgba(99,102,241,.2);
+}
+
+/* FOOTER */
+footer{
+  background:var(--bg2);border-top:1px solid var(--border);
+  padding:2.5rem 2rem;text-align:center;color:var(--text-muted);font-size:.82rem;
+}
+
+/* ROLE SELECTOR MODAL */
+.role-cards{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.2rem 0}
+.role-card{
+  padding:1.5rem 1rem;border-radius:var(--radius);border:2px solid var(--border);
+  text-align:center;cursor:pointer;transition:all var(--transition);
+}
+.role-card:hover,.role-card.selected{border-color:var(--indigo);background:rgba(99,102,241,.08)}
+.role-card i{font-size:2rem;margin-bottom:.75rem;color:var(--indigo)}
+.role-card h4{font-weight:700;font-size:.95rem}
+.role-card p{font-size:.78rem;color:var(--text-muted);margin-top:.3rem}
+
+/* COMMENT BOX */
+.comment-box{
+  background:rgba(255,255,255,.03);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:1rem;
+  font-size:.82rem;color:var(--text-muted);font-style:italic;margin-top:.5rem;
+}
+
+/* CHART GRID */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-bottom:1.5rem}
+@media(max-width:800px){.charts-grid{grid-template-columns:1fr}}
+
+/* DRAG SORT INDICATOR */
+th[data-sort]{cursor:pointer;user-select:none}
+th[data-sort]:hover{color:var(--indigo)}
+
+/* ═══════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════ */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.fade-in-up{animation:fadeInUp .4s ease forwards}
+.panel{display:none}.panel.active{display:block;animation:fadeInUp .3s ease}
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE NAV
+═══════════════════════════════════════════ */
+.nav-links{display:flex;gap:.5rem;align-items:center}
+@media(max-width:580px){.nav-links .btn-outline{display:none}}
+</style>
+</head>
+<body>
+
+<!-- ─── LOADING OVERLAY ─── -->
+<div class="loading-overlay" id="loader">
+  <div class="spinner"></div>
+  <p style="color:var(--text-muted);font-size:.85rem">Initialising LeaveSync…</p>
+</div>
+
+<!-- ─── TOAST CONTAINER ─── -->
+<div id="toast-container"></div>
+
+<!-- ─── ROLE SELECTOR MODAL ─── -->
+<div class="modal-overlay" id="role-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">Welcome to LeaveSync</span>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:.5rem">Choose your role to continue</p>
+      <div class="role-cards">
+        <div class="role-card" onclick="selectRole('student')">
+          <i class="fas fa-user-graduate"></i>
+          <h4>Student</h4>
+          <p>Apply for leaves & track your requests</p>
+        </div>
+        <div class="role-card" onclick="selectRole('faculty')">
+          <i class="fas fa-chalkboard-teacher"></i>
+          <h4>Faculty</h4>
+          <p>Review and manage leave requests</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── COMMENT MODAL ─── -->
+<div class="modal-overlay" id="comment-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">Add Decision & Comment</span>
+      <button class="modal-close" onclick="closeCommentModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="comment-leave-info" style="padding:.75rem;background:var(--bg);border-radius:var(--radius-sm);margin-bottom:1rem;font-size:.83rem;color:var(--text-muted)"></div>
+      <div class="form-group">
+        <label class="form-label">Decision</label>
+        <div style="display:flex;gap:.75rem">
+          <label style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;cursor:pointer">
+            <input type="radio" name="decision" value="approved"> <span style="color:var(--emerald);font-weight:600">✓ Approve</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;cursor:pointer">
+            <input type="radio" name="decision" value="rejected"> <span style="color:var(--rose);font-weight:600">✗ Reject</span>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Comment (optional)</label>
+        <textarea class="form-control" id="faculty-comment" rows="3" placeholder="Add a note for the student…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeCommentModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="submitDecision()">Submit Decision</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── PROFILE EDIT MODAL ─── -->
+<div class="modal-overlay" id="profile-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">Edit Profile</span>
+      <button class="modal-close" onclick="closeModal('profile-modal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input class="form-control" id="p-name" type="text"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Roll Number / ID</label>
+          <input class="form-control" id="p-id" type="text"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Department</label>
+          <input class="form-control" id="p-dept" type="text"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" id="p-email" type="email"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input class="form-control" id="p-phone" type="text"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('profile-modal')">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="saveProfile()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+  NAVIGATION
+══════════════════════════════════════════════════════════════ -->
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="logo-icon"><i class="fas fa-calendar-check"></i></div>
+    LeaveSync
+  </div>
+  <div class="nav-actions">
+    <div style="position:relative">
+      <button class="theme-toggle" id="notif-btn" onclick="toggleNotif()" style="position:relative">
+        <i class="fas fa-bell"></i>
+        <span id="notif-badge" style="position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--rose);display:none"></span>
+      </button>
+      <div class="notif-panel" id="notif-panel">
+        <div class="notif-header">
+          <h4>Notifications</h4>
+          <button onclick="clearNotifs()" style="background:none;border:none;color:var(--indigo);font-size:.72rem;cursor:pointer;font-weight:600">Clear all</button>
+        </div>
+        <div id="notif-list"></div>
+      </div>
+    </div>
+    <button class="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+      <i class="fas fa-moon" id="theme-icon"></i>
+    </button>
+    <div class="nav-links">
+      <button class="btn btn-outline btn-sm" onclick="showLanding()">Home</button>
+      <button class="btn btn-primary btn-sm" onclick="openRoleModal()"><i class="fas fa-sign-in-alt"></i> Dashboard</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════════════
+  PAGE: LANDING
+══════════════════════════════════════════════════════════════ -->
+<div id="page-landing" class="page active">
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-orb hero-orb-1"></div>
+    <div class="hero-orb hero-orb-2"></div>
+    <div class="hero-inner">
+      <div class="hero-badge"><span></span> Now with AI-powered analytics</div>
+      <h1 class="hero-title">Manage Leaves<br/><span class="gradient">Smarter, Faster</span></h1>
+      <p class="hero-desc">LeaveSync is a modern leave management platform built for educational institutions — streamlining applications, approvals, and tracking from one central dashboard.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary btn-lg" onclick="openRoleModal()"><i class="fas fa-rocket"></i> Get Started</button>
+        <button class="btn btn-outline btn-lg" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})"><i class="fas fa-play-circle"></i> See Features</button>
+      </div>
+    </div>
+    <div class="hero-scroll"><i class="fas fa-chevron-down"></i></div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="section-label">What's inside</div>
+    <h2 class="section-title-lg">Everything you need,<br/>nothing you don't</h2>
+    <div class="features-grid">
+      <div class="feature-card glass-hover">
+        <div class="feature-icon"><i class="fas fa-paper-plane"></i></div>
+        <h3 class="feature-title">One-click Applications</h3>
+        <p class="feature-desc">Students submit leave requests in seconds with a clean form — specifying dates, type, and reason.</p>
+      </div>
+      <div class="feature-card glass-hover">
+        <div class="feature-icon"><i class="fas fa-check-double"></i></div>
+        <h3 class="feature-title">Instant Approvals</h3>
+        <p class="feature-desc">Faculty review and decide on requests with a single click, with optional comments for transparency.</p>
+      </div>
+      <div class="feature-card glass-hover">
+        <div class="feature-icon"><i class="fas fa-chart-line"></i></div>
+        <h3 class="feature-title">Live Analytics</h3>
+        <p class="feature-desc">Visual dashboards show leave trends, approval rates, and department-wise breakdowns at a glance.</p>
+      </div>
+      <div class="feature-card glass-hover">
+        <div class="feature-icon"><i class="fas fa-calendar-alt"></i></div>
+        <h3 class="feature-title">Calendar View</h3>
+        <p class="feature-desc">An interactive calendar highlights leave periods, making schedule planning intuitive and visual.</p>
+      </div>
+      <div class="feature-card glass-hover">
+        <div class="feature-icon"><i class="fas fa-bell"></i></div>
+        <h3 class="feature-title">Real-time Notifications</h3>
+        <p class="feature-desc">Both students and faculty receive instant notifications on status changes, keeping everyone informed.</p>
+      </div>
+      <div class="feature-card glass-hover">
+        <div class="feature-icon"><i class="fas fa-file-export"></i></div>
+        <h3 class="feature-title">PDF Export</h3>
+        <p class="feature-desc">Export full leave records as formatted PDFs — useful for documentation, compliance, or audits.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="section" style="background:var(--bg2)">
+    <div class="about-grid">
+      <div>
+        <div class="section-label" style="text-align:left">About the system</div>
+        <h2 style="font-size:clamp(1.5rem,4vw,2.2rem);font-weight:800;letter-spacing:-.03em;margin:1rem 0">Designed for campuses,<br/>built to scale</h2>
+        <p style="color:var(--text-muted);line-height:1.8;font-size:.9rem;margin-bottom:1.2rem">LeaveSync replaces paper-based processes and scattered spreadsheets with a single, unified platform. It supports full CRUD operations, role-based access, and audit-trail comments — everything an institution needs without the complexity of enterprise software.</p>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:.6rem">
+          <li style="display:flex;align-items:center;gap:.75rem;font-size:.85rem;color:var(--text-muted)"><i class="fas fa-check-circle" style="color:var(--emerald)"></i> Role-based access for students and faculty</li>
+          <li style="display:flex;align-items:center;gap:.75rem;font-size:.85rem;color:var(--text-muted)"><i class="fas fa-check-circle" style="color:var(--emerald)"></i> Persistent local storage — data survives page refresh</li>
+          <li style="display:flex;align-items:center;gap:.75rem;font-size:.85rem;color:var(--text-muted)"><i class="fas fa-check-circle" style="color:var(--emerald)"></i> Dark and light modes with smooth transitions</li>
+          <li style="display:flex;align-items:center;gap:.75rem;font-size:.85rem;color:var(--text-muted)"><i class="fas fa-check-circle" style="color:var(--emerald)"></i> Mobile-first responsive layout</li>
+        </ul>
+      </div>
+      <div class="about-visual">
+        <div style="display:flex;flex-direction:column;gap:1rem">
+          <div style="display:flex;align-items:center;gap:1rem;padding:1rem;background:var(--bg);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div class="avatar"><i class="fas fa-user-graduate"></i></div>
+            <div><div style="font-size:.85rem;font-weight:600">Priya Sharma</div><div style="font-size:.75rem;color:var(--text-muted)">Medical Leave · 3 days</div></div>
+            <span class="badge badge-approved" style="margin-left:auto">Approved</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:1rem;padding:1rem;background:var(--bg);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div class="avatar" style="background:linear-gradient(135deg,var(--teal),#0d9488)"><i class="fas fa-user-graduate"></i></div>
+            <div><div style="font-size:.85rem;font-weight:600">Rajan Kumar</div><div style="font-size:.75rem;color:var(--text-muted)">Personal Leave · 1 day</div></div>
+            <span class="badge badge-pending" style="margin-left:auto">Pending</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:1rem;padding:1rem;background:var(--bg);border-radius:var(--radius-sm);border:1px solid var(--border)">
+            <div class="avatar" style="background:linear-gradient(135deg,var(--rose),#e11d48)"><i class="fas fa-user-graduate"></i></div>
+            <div><div style="font-size:.85rem;font-weight:600">Ananya Patel</div><div style="font-size:.75rem;color:var(--text-muted)">Event Leave · 2 days</div></div>
+            <span class="badge badge-rejected" style="margin-left:auto">Rejected</span>
+          </div>
+          <div style="text-align:center;padding:.5rem;font-size:.75rem;color:var(--text-dim)">Real-time status updates for every request</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div style="font-size:1rem;font-weight:700;margin-bottom:.5rem;background:linear-gradient(135deg,var(--indigo),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">LeaveSync</div>
+    <p>Built as a portfolio-grade leave management project · Frontend-only, powered by LocalStorage</p>
+    <p style="margin-top:.4rem">✉ contact@leavesync.dev · 📞 +91 98765 43210 · 📍 Coimbatore, Tamil Nadu</p>
+    <p style="margin-top:.75rem;font-size:.72rem;color:var(--text-dim)">© 2025 LeaveSync. All rights reserved.</p>
+  </footer>
+</div><!-- /page-landing -->
+
+<!-- ══════════════════════════════════════════════════════════════
+  PAGE: STUDENT DASHBOARD
+══════════════════════════════════════════════════════════════ -->
+<div id="page-student" class="page">
+  <div class="dash-layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="student-sidebar">
+      <div class="sidebar-section">Main</div>
+      <div class="sidebar-item active" onclick="showPanel('s','overview',this)"><i class="fas fa-th-large"></i> Overview</div>
+      <div class="sidebar-item" onclick="showPanel('s','apply',this)"><i class="fas fa-plus-circle"></i> Apply Leave</div>
+      <div class="sidebar-item" onclick="showPanel('s','history',this)"><i class="fas fa-history"></i> Leave History</div>
+      <div class="sidebar-item" onclick="showPanel('s','calendar',this)"><i class="fas fa-calendar-alt"></i> Calendar</div>
+      <div class="sidebar-section">Account</div>
+      <div class="sidebar-item" onclick="showPanel('s','profile',this)"><i class="fas fa-user-circle"></i> My Profile</div>
+      <div class="sidebar-item" onclick="showLanding()"><i class="fas fa-sign-out-alt"></i> Sign Out</div>
+    </aside>
+
+    <!-- CONTENT -->
+    <main class="dash-content">
+      <!-- ── OVERVIEW ── -->
+      <div class="panel active" id="s-overview">
+        <div class="section-header">
+          <h2 class="section-title">Dashboard Overview</h2>
+          <p class="section-sub">Welcome back, <span id="s-welcome-name" style="color:var(--indigo);font-weight:700">Student</span></p>
+        </div>
+        <div class="stats-grid" id="s-stats"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">Leave Status Breakdown</div>
+            <canvas id="sDoughnut" height="200"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Leaves by Type</div>
+            <canvas id="sBar" height="200"></canvas>
+          </div>
+        </div>
+        <div class="section-header">
+          <h3 style="font-size:1rem;font-weight:700">Recent Requests</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Type</th><th>From</th><th>To</th><th>Status</th><th>Applied</th></tr></thead>
+            <tbody id="s-recent-table"><tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:2rem">No leaves applied yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── APPLY LEAVE ── -->
+      <div class="panel" id="s-apply">
+        <div class="section-header">
+          <h2 class="section-title">Apply for Leave</h2>
+          <p class="section-sub">Fill in the details and submit your request</p>
+        </div>
+        <div class="glass" style="padding:2rem;max-width:600px">
+          <div class="form-group">
+            <label class="form-label">Leave Type</label>
+            <select class="form-control" id="l-type">
+              <option value="">Select type…</option>
+              <option>Medical Leave</option>
+              <option>Personal Leave</option>
+              <option>Family Emergency</option>
+              <option>Academic Event</option>
+              <option>Sports/Cultural Event</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">From Date</label>
+              <input class="form-control" type="date" id="l-from"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">To Date</label>
+              <input class="form-control" type="date" id="l-to"/>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reason</label>
+            <textarea class="form-control" id="l-reason" rows="4" placeholder="Briefly describe the reason for your leave…"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Supporting Document (filename)</label>
+            <input class="form-control" type="text" id="l-doc" placeholder="e.g. medical_certificate.pdf (optional)"/>
+          </div>
+          <button class="btn btn-primary" onclick="submitLeave()" style="width:100%"><i class="fas fa-paper-plane"></i> Submit Request</button>
+        </div>
+      </div>
+
+      <!-- ── HISTORY ── -->
+      <div class="panel" id="s-history">
+        <div class="section-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+          <div>
+            <h2 class="section-title">Leave History</h2>
+            <p class="section-sub">All your leave applications and their status</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="exportPDF('student')"><i class="fas fa-file-pdf"></i> Export PDF</button>
+        </div>
+        <div class="filter-bar">
+          <div class="search-wrap"><i class="fas fa-search"></i><input class="form-control" id="s-search" placeholder="Search leaves…" oninput="renderStudentHistory()"/></div>
+          <select class="form-control" id="s-filter-status" style="width:140px" onchange="renderStudentHistory()">
+            <option value="">All Status</option>
+            <option>pending</option>
+            <option>approved</option>
+            <option>rejected</option>
+          </select>
+          <select class="form-control" id="s-filter-type" style="width:170px" onchange="renderStudentHistory()">
+            <option value="">All Types</option>
+            <option>Medical Leave</option>
+            <option>Personal Leave</option>
+            <option>Family Emergency</option>
+            <option>Academic Event</option>
+            <option>Sports/Cultural Event</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th data-sort="type" onclick="sortTable('type')">Type <i class="fas fa-sort"></i></th>
+              <th data-sort="from" onclick="sortTable('from')">From <i class="fas fa-sort"></i></th>
+              <th data-sort="to">To</th>
+              <th>Days</th>
+              <th>Status</th>
+              <th>Comment</th>
+              <th>Action</th>
+            </tr></thead>
+            <tbody id="s-history-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── CALENDAR ── -->
+      <div class="panel" id="s-calendar">
+        <div class="section-header">
+          <h2 class="section-title">Leave Calendar</h2>
+          <p class="section-sub">Visual overview of your leave periods</p>
+        </div>
+        <div style="max-width:520px">
+          <div class="calendar" id="s-cal"></div>
+          <div style="margin-top:1rem;display:flex;gap:1.5rem;font-size:.78rem;color:var(--text-muted)">
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--indigo);margin-right:5px"></span>Leave period</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--indigo);margin-right:5px;opacity:.4"></span>Today</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PROFILE ── -->
+      <div class="panel" id="s-profile">
+        <div class="section-header">
+          <h2 class="section-title">My Profile</h2>
+          <p class="section-sub">Manage your personal information</p>
+        </div>
+        <div style="max-width:400px">
+          <div class="profile-card">
+            <div class="avatar avatar-lg" style="margin:0 auto" id="s-avatar-display">ST</div>
+            <div class="profile-name" id="s-p-name">Student</div>
+            <div class="profile-role" id="s-p-role">Student · Computer Science</div>
+            <div class="profile-stats">
+              <div><div class="profile-stat-val" id="s-p-total">0</div><div class="profile-stat-lbl">Total</div></div>
+              <div><div class="profile-stat-val" id="s-p-approved" style="color:var(--emerald)">0</div><div class="profile-stat-lbl">Approved</div></div>
+              <div><div class="profile-stat-val" id="s-p-pending" style="color:var(--amber)">0</div><div class="profile-stat-lbl">Pending</div></div>
+            </div>
+            <div style="text-align:left;font-size:.83rem;color:var(--text-muted);margin-bottom:1.2rem">
+              <p><i class="fas fa-envelope" style="width:18px;color:var(--indigo)"></i> <span id="s-p-email">student@college.edu</span></p>
+              <p style="margin-top:.4rem"><i class="fas fa-id-card" style="width:18px;color:var(--indigo)"></i> <span id="s-p-id">CS21001</span></p>
+              <p style="margin-top:.4rem"><i class="fas fa-phone" style="width:18px;color:var(--indigo)"></i> <span id="s-p-phone">+91 98765 43210</span></p>
+            </div>
+            <button class="btn btn-primary profile-edit-btn" onclick="openProfileEdit()"><i class="fas fa-edit"></i> Edit Profile</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <button class="mobile-sidebar-btn" onclick="toggleSidebar('student-sidebar')"><i class="fas fa-bars"></i></button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+  PAGE: FACULTY DASHBOARD
+══════════════════════════════════════════════════════════════ -->
+<div id="page-faculty" class="page">
+  <div class="dash-layout">
+    <aside class="sidebar" id="faculty-sidebar">
+      <div class="sidebar-section">Main</div>
+      <div class="sidebar-item active" onclick="showPanel('f','overview',this)"><i class="fas fa-th-large"></i> Overview</div>
+      <div class="sidebar-item" onclick="showPanel('f','requests',this)"><i class="fas fa-inbox"></i> All Requests</div>
+      <div class="sidebar-item" onclick="showPanel('f','analytics',this)"><i class="fas fa-chart-bar"></i> Analytics</div>
+      <div class="sidebar-section">Account</div>
+      <div class="sidebar-item" onclick="showPanel('f','fprofile',this)"><i class="fas fa-user-circle"></i> My Profile</div>
+      <div class="sidebar-item" onclick="showLanding()"><i class="fas fa-sign-out-alt"></i> Sign Out</div>
+    </aside>
+    <main class="dash-content">
+
+      <!-- ── OVERVIEW ── -->
+      <div class="panel active" id="f-overview">
+        <div class="section-header">
+          <h2 class="section-title">Faculty Dashboard</h2>
+          <p class="section-sub">Monitor and manage all student leave requests</p>
+        </div>
+        <div class="stats-grid" id="f-stats"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">Request Trends (Monthly)</div>
+            <canvas id="fLine" height="200"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Leave Type Distribution</div>
+            <canvas id="fPie" height="200"></canvas>
+          </div>
+        </div>
+        <div class="section-header">
+          <h3 style="font-size:1rem;font-weight:700">Pending Requests</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Action</th></tr></thead>
+            <tbody id="f-pending-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── ALL REQUESTS ── -->
+      <div class="panel" id="f-requests">
+        <div class="section-header" style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+          <div>
+            <h2 class="section-title">All Leave Requests</h2>
+            <p class="section-sub">Review, filter, and decide on student requests</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="exportPDF('faculty')"><i class="fas fa-file-pdf"></i> Export Report</button>
+        </div>
+        <div class="filter-bar">
+          <div class="search-wrap"><i class="fas fa-search"></i><input class="form-control" id="f-search" placeholder="Search by name or type…" oninput="renderFacultyTable()"/></div>
+          <select class="form-control" id="f-filter-status" style="width:140px" onchange="renderFacultyTable()">
+            <option value="">All Status</option>
+            <option>pending</option>
+            <option>approved</option>
+            <option>rejected</option>
+          </select>
+          <select class="form-control" id="f-filter-type" style="width:170px" onchange="renderFacultyTable()">
+            <option value="">All Types</option>
+            <option>Medical Leave</option>
+            <option>Personal Leave</option>
+            <option>Family Emergency</option>
+            <option>Academic Event</option>
+            <option>Sports/Cultural Event</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Student</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Comment</th><th>Action</th></tr></thead>
+            <tbody id="f-all-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── ANALYTICS ── -->
+      <div class="panel" id="f-analytics">
+        <div class="section-header">
+          <h2 class="section-title">Analytics</h2>
+          <p class="section-sub">Deep insights into leave patterns and trends</p>
+        </div>
+        <div class="stats-grid" id="f-stats-2"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">Approvals vs Rejections</div>
+            <canvas id="fBar2" height="220"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">Leave Types Breakdown</div>
+            <canvas id="fDoughnut2" height="220"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── FACULTY PROFILE ── -->
+      <div class="panel" id="f-fprofile">
+        <div class="section-header">
+          <h2 class="section-title">My Profile</h2>
+        </div>
+        <div style="max-width:400px">
+          <div class="profile-card">
+            <div class="avatar avatar-lg" style="margin:0 auto;background:linear-gradient(135deg,var(--teal),#0d9488)">DR</div>
+            <div class="profile-name" id="f-p-name">Dr. Faculty</div>
+            <div class="profile-role">Faculty · Computer Science</div>
+            <div class="profile-stats">
+              <div><div class="profile-stat-val" id="f-p-total">0</div><div class="profile-stat-lbl">Reviewed</div></div>
+              <div><div class="profile-stat-val" id="f-p-approved" style="color:var(--emerald)">0</div><div class="profile-stat-lbl">Approved</div></div>
+              <div><div class="profile-stat-val" id="f-p-rejected" style="color:var(--rose)">0</div><div class="profile-stat-lbl">Rejected</div></div>
+            </div>
+            <button class="btn btn-primary profile-edit-btn" onclick="openProfileEdit('faculty')"><i class="fas fa-edit"></i> Edit Profile</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+  <button class="mobile-sidebar-btn" onclick="toggleSidebar('faculty-sidebar')"><i class="fas fa-bars"></i></button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+  JAVASCRIPT
+══════════════════════════════════════════════════════════════ -->
+<script>
+/* ─── STATE ─── */
+let currentRole = null;
+let currentSort = {key:'from',dir:1};
+let activeDecisionId = null;
+let chartInstances = {};
+let calMonth, calYear;
+
+const TYPES = ['Medical Leave','Personal Leave','Family Emergency','Academic Event','Sports/Cultural Event','Other'];
+
+/* ─── LOCAL STORAGE HELPERS ─── */
+function getLeaves(){ return JSON.parse(localStorage.getItem('ls_leaves')||'[]') }
+function setLeaves(l){ localStorage.setItem('ls_leaves',JSON.stringify(l)) }
+function getProfile(role){ return JSON.parse(localStorage.getItem('ls_profile_'+role)||'{}') }
+function setProfile(role,p){ localStorage.setItem('ls_profile_'+role,JSON.stringify(p)) }
+function getNotifs(){ return JSON.parse(localStorage.getItem('ls_notifs')||'[]') }
+function setNotifs(n){ localStorage.setItem('ls_notifs',JSON.stringify(n)); updateNotifBadge() }
+function addNotif(msg,type='info'){
+  const n=getNotifs(); n.unshift({msg,type,time:new Date().toLocaleString(),read:false});
+  setNotifs(n.slice(0,20));updateNotifBadge();
+}
+
+/* ─── SEED DEMO DATA ─── */
+function seedData(){
+  if(getLeaves().length) return;
+  const names=['Arun Selvan','Priya Sharma','Karthik Rajan','Meena Devi','Ravi Kumar','Anjali Nair'];
+  const statuses=['approved','approved','rejected','pending','approved','pending'];
+  const leaves=[];
+  TYPES.forEach((t,i)=>{
+    const from=new Date(); from.setDate(from.getDate()-Math.floor(Math.random()*30));
+    const to=new Date(from); to.setDate(from.getDate()+Math.floor(Math.random()*4)+1);
+    const s=statuses[i%6];
+    leaves.push({
+      id:Date.now()+i, student:names[i%6], studentId:'CS2100'+(i+1),
+      type:t, from:from.toISOString().split('T')[0], to:to.toISOString().split('T')[0],
+      reason:'Lorem ipsum reason for '+t.toLowerCase(), status:s,
+      comment:s==='approved'?'Approved by Dr. Manikandan':s==='rejected'?'Insufficient supporting document':'',
+      appliedOn:new Date(from.getTime()-86400000).toISOString().split('T')[0],
+      selfStudent: i<2
+    });
+  });
+  setLeaves(leaves);
+  setProfile('student',{name:'Arun Selvan',id:'CS21001',dept:'Computer Science',email:'arun@college.edu',phone:'+91 98765 43210'});
+  setProfile('faculty',{name:'Dr. Manikandan',id:'FAC001',dept:'Computer Science',email:'mani@college.edu',phone:'+91 87654 32109'});
+  addNotif('Welcome to LeaveSync!','info');
+}
+
+/* ─── DAYS CALC ─── */
+function daysBetween(a,b){
+  return Math.max(1,Math.round((new Date(b)-new Date(a))/(1000*60*60*24))+1);
+}
+
+/* ─── TOAST ─── */
+function toast(msg,type='info',dur=3500){
+  const icons={success:'fa-check-circle',error:'fa-times-circle',info:'fa-info-circle',warning:'fa-exclamation-triangle'};
+  const t=document.createElement('div');
+  t.className=`toast toast-${type}`;
+  t.innerHTML=`<i class="fas ${icons[type]}"></i><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(t);
+  setTimeout(()=>{t.style.animation='slideOut .3s ease forwards';setTimeout(()=>t.remove(),300)},dur);
+}
+
+/* ─── THEME ─── */
+function toggleTheme(){
+  const d=document.documentElement;
+  const isDark=d.getAttribute('data-theme')==='dark';
+  d.setAttribute('data-theme',isDark?'light':'dark');
+  document.getElementById('theme-icon').className=isDark?'fas fa-sun':'fas fa-moon';
+  localStorage.setItem('ls_theme',isDark?'light':'dark');
+  refreshCharts();
+}
+function loadTheme(){
+  const t=localStorage.getItem('ls_theme')||'dark';
+  document.documentElement.setAttribute('data-theme',t);
+  document.getElementById('theme-icon').className=t==='light'?'fas fa-sun':'fas fa-moon';
+}
+
+/* ─── NOTIF ─── */
+function toggleNotif(){
+  const p=document.getElementById('notif-panel');
+  p.classList.toggle('open');
+  if(p.classList.contains('open')) renderNotifs();
+}
+function renderNotifs(){
+  const n=getNotifs();
+  const el=document.getElementById('notif-list');
+  if(!n.length){el.innerHTML='<div style="padding:1.5rem;text-align:center;font-size:.8rem;color:var(--text-dim)">No notifications</div>';return}
+  el.innerHTML=n.map(x=>`
+    <div class="notif-item" style="display:flex;gap:.75rem">
+      <div class="notif-dot"></div>
+      <div class="notif-text"><strong>${x.msg}</strong><span class="notif-time">${x.time}</span></div>
+    </div>`).join('');
+}
+function clearNotifs(){ setNotifs([]); renderNotifs(); updateNotifBadge(); }
+function updateNotifBadge(){
+  const n=getNotifs();
+  document.getElementById('notif-badge').style.display=n.length?'block':'none';
+}
+document.addEventListener('click',e=>{
+  const panel=document.getElementById('notif-panel');
+  const btn=document.getElementById('notif-btn');
+  if(!btn.contains(e.target)&&!panel.contains(e.target)) panel.classList.remove('open');
+});
+
+/* ─── PAGES ─── */
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+}
+function showLanding(){ showPage('landing'); currentRole=null; }
+function openRoleModal(){
+  document.getElementById('role-modal').classList.add('open');
+}
+function selectRole(r){
+  currentRole=r;
+  document.getElementById('role-modal').classList.remove('open');
+  if(r==='student') initStudent();
+  else initFaculty();
+}
+function closeModal(id){ document.getElementById(id).classList.remove('open') }
+
+/* ─── SIDEBAR PANELS ─── */
+function showPanel(role,panel,el){
+  const prefix=role==='s'?'s-':'f-';
+  document.querySelectorAll('#page-'+(role==='s'?'student':'faculty')+' .panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(prefix+panel).classList.add('active');
+  document.querySelectorAll('#'+(role==='s'?'student':'faculty')+'-sidebar .sidebar-item').forEach(i=>i.classList.remove('active'));
+  el.classList.add('active');
+  if(role==='s'){
+    if(panel==='history') renderStudentHistory();
+    if(panel==='calendar') renderCalendar();
+    if(panel==='overview') refreshStudentOverview();
+    if(panel==='profile') renderStudentProfile();
+  } else {
+    if(panel==='requests') renderFacultyTable();
+    if(panel==='overview') refreshFacultyOverview();
+    if(panel==='analytics') renderAnalytics();
+    if(panel==='fprofile') renderFacultyProfile();
+  }
+}
+function toggleSidebar(id){ document.getElementById(id).classList.toggle('open') }
+
+/* ─── STUDENT INIT ─── */
+function initStudent(){
+  showPage('student');
+  showPanel('s','overview',document.querySelector('#student-sidebar .sidebar-item'));
+}
+function refreshStudentOverview(){
+  const leaves=getLeaves().filter(l=>l.selfStudent||l.studentId===getProfile('student').id);
+  const total=leaves.length, appr=leaves.filter(l=>l.status==='approved').length;
+  const pend=leaves.filter(l=>l.status==='pending').length, rej=leaves.filter(l=>l.status==='rejected').length;
+  const p=getProfile('student');
+  document.getElementById('s-welcome-name').textContent=p.name||'Student';
+  renderStats('s-stats',[
+    {label:'Total Applied',value:total,icon:'fa-file-alt',color:'indigo'},
+    {label:'Approved',value:appr,icon:'fa-check-circle',color:'emerald'},
+    {label:'Pending',value:pend,icon:'fa-clock',color:'amber'},
+    {label:'Rejected',value:rej,icon:'fa-times-circle',color:'rose'},
+  ]);
+  // Recent table
+  const recent=leaves.slice(-5).reverse();
+  const tbody=document.getElementById('s-recent-table');
+  tbody.innerHTML=recent.length?recent.map(l=>`
+    <tr><td>${l.type}</td><td>${l.from}</td><td>${l.to}</td>
+    <td><span class="badge badge-${l.status}">${l.status}</span></td>
+    <td>${l.appliedOn}</td></tr>`).join(''):`<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:2rem">No leaves yet</td></tr>`;
+  renderStudentCharts(total,appr,pend,rej,leaves);
+}
+
+function renderStudentCharts(total,appr,pend,rej,leaves){
+  destroyChart('sDoughnut'); destroyChart('sBar');
+  const isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  const grid=isDark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.07)';
+  const label=isDark?'#94a3b8':'#64748b';
+  const ctxD=document.getElementById('sDoughnut').getContext('2d');
+  chartInstances['sDoughnut']=new Chart(ctxD,{type:'doughnut',data:{
+    labels:['Approved','Pending','Rejected'],
+    datasets:[{data:[appr,pend,rej],backgroundColor:['#10b981','#f59e0b','#f43f5e'],borderWidth:0,hoverOffset:8}]
+  },options:{plugins:{legend:{labels:{color:label,font:{size:11}}}},cutout:'70%',responsive:true}});
+  const typeCounts=TYPES.map(t=>leaves.filter(l=>l.type===t).length);
+  const ctxB=document.getElementById('sBar').getContext('2d');
+  chartInstances['sBar']=new Chart(ctxB,{type:'bar',data:{
+    labels:TYPES.map(t=>t.split(' ')[0]),
+    datasets:[{data:typeCounts,backgroundColor:'rgba(99,102,241,0.7)',borderRadius:6,borderWidth:0}]
+  },options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:label}},y:{grid:{color:grid},ticks:{color:label}}},responsive:true}});
+}
+
+/* ─── STUDENT HISTORY ─── */
+function renderStudentHistory(){
+  const search=(document.getElementById('s-search').value||'').toLowerCase();
+  const filterStatus=document.getElementById('s-filter-status').value;
+  const filterType=document.getElementById('s-filter-type').value;
+  let leaves=getLeaves().filter(l=>l.selfStudent||l.studentId===getProfile('student').id);
+  if(search) leaves=leaves.filter(l=>l.type.toLowerCase().includes(search)||l.reason.toLowerCase().includes(search));
+  if(filterStatus) leaves=leaves.filter(l=>l.status===filterStatus);
+  if(filterType) leaves=leaves.filter(l=>l.type===filterType);
+  leaves.sort((a,b)=>a[currentSort.key]>b[currentSort.key]?currentSort.dir:-currentSort.dir);
+  const tbody=document.getElementById('s-history-table');
+  tbody.innerHTML=leaves.length?leaves.map(l=>`
+    <tr><td>${l.type}</td><td>${l.from}</td><td>${l.to}</td>
+    <td>${daysBetween(l.from,l.to)}</td>
+    <td><span class="badge badge-${l.status}">${l.status}</span></td>
+    <td>${l.comment?`<div class="comment-box">${l.comment}</div>`:'<span style="color:var(--text-dim)">—</span>'}</td>
+    <td>${l.status==='pending'?`<button class="btn btn-danger btn-sm" onclick="deleteLeave(${l.id})"><i class="fas fa-trash"></i></button>`:'<span style="color:var(--text-dim)">—</span>'}</td>
+    </tr>`).join(''):`<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:2rem">No records found</td></tr>`;
+}
+
+function sortTable(key){
+  if(currentSort.key===key) currentSort.dir*=-1;
+  else{currentSort.key=key;currentSort.dir=1;}
+  if(currentRole==='student') renderStudentHistory();
+  else renderFacultyTable();
+}
+
+function deleteLeave(id){
+  let leaves=getLeaves(); leaves=leaves.filter(l=>l.id!==id); setLeaves(leaves);
+  toast('Leave request cancelled','info');
+  renderStudentHistory(); refreshStudentOverview();
+}
+
+/* ─── APPLY LEAVE ─── */
+function submitLeave(){
+  const type=document.getElementById('l-type').value;
+  const from=document.getElementById('l-from').value;
+  const to=document.getElementById('l-to').value;
+  const reason=document.getElementById('l-reason').value.trim();
+  if(!type||!from||!to||!reason){toast('Please fill all required fields','error');return}
+  if(new Date(to)<new Date(from)){toast('End date must be after start date','error');return}
+  const p=getProfile('student');
+  const leave={
+    id:Date.now(), student:p.name||'Student', studentId:p.id||'CS21001',
+    type, from, to, reason, status:'pending', comment:'',
+    appliedOn:new Date().toISOString().split('T')[0], selfStudent:true,
+    doc:document.getElementById('l-doc').value
+  };
+  const leaves=getLeaves(); leaves.push(leave); setLeaves(leaves);
+  toast('Leave request submitted!','success');
+  addNotif(`New leave applied: ${type}`,'info');
+  ['l-type','l-from','l-to','l-reason','l-doc'].forEach(id=>document.getElementById(id).value='');
+  showPanel('s','history',document.querySelectorAll('#student-sidebar .sidebar-item')[2]);
+}
+
+/* ─── CALENDAR ─── */
+function renderCalendar(month,year){
+  const now=new Date();
+  if(!month) month=calMonth||now.getMonth();
+  if(!year) year=calYear||now.getFullYear();
+  calMonth=month; calYear=year;
+  const leaves=getLeaves().filter(l=>l.selfStudent||l.studentId===getProfile('student').id);
+  const leaveDays=new Set();
+  leaves.forEach(l=>{
+    let d=new Date(l.from);
+    while(d<=new Date(l.to)){
+      if(d.getMonth()===month&&d.getFullYear()===year) leaveDays.add(d.getDate());
+      d.setDate(d.getDate()+1);
+    }
+  });
+  const first=new Date(year,month,1); const days=new Date(year,month+1,0).getDate();
+  const startDay=first.getDay();
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  let html=`<div class="cal-header">
+    <button class="cal-nav" onclick="renderCalendar(${month===0?11:month-1},${month===0?year-1:year})"><i class="fas fa-chevron-left"></i></button>
+    <span class="cal-title">${months[month]} ${year}</span>
+    <button class="cal-nav" onclick="renderCalendar(${month===11?0:month+1},${month===11?year+1:year})"><i class="fas fa-chevron-right"></i></button>
+  </div>
+  <div class="cal-grid">
+    ${['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>`<div class="cal-day-name">${d}</div>`).join('')}`;
+  for(let i=0;i<startDay;i++) html+=`<div class="cal-day other-month"><span>${new Date(year,month,0).getDate()-startDay+i+1}</span></div>`;
+  for(let d=1;d<=days;d++){
+    const isToday=d===now.getDate()&&month===now.getMonth()&&year===now.getFullYear();
+    const hasLeave=leaveDays.has(d);
+    html+=`<div class="cal-day${isToday?' today':''}${hasLeave?' has-leave':''}"><span>${d}</span>${hasLeave?'<div class="cal-dot"></div>':''}</div>`;
+  }
+  html+='</div>';
+  document.getElementById('s-cal').innerHTML=html;
+}
+
+/* ─── STUDENT PROFILE ─── */
+function renderStudentProfile(){
+  const p=getProfile('student');
+  const leaves=getLeaves().filter(l=>l.selfStudent||l.studentId===p.id);
+  document.getElementById('s-p-name').textContent=p.name||'Student';
+  document.getElementById('s-p-role').textContent='Student · '+(p.dept||'Computer Science');
+  document.getElementById('s-p-email').textContent=p.email||'student@college.edu';
+  document.getElementById('s-p-id').textContent=p.id||'CS21001';
+  document.getElementById('s-p-phone').textContent=p.phone||'+91 98765 43210';
+  document.getElementById('s-p-total').textContent=leaves.length;
+  document.getElementById('s-p-approved').textContent=leaves.filter(l=>l.status==='approved').length;
+  document.getElementById('s-p-pending').textContent=leaves.filter(l=>l.status==='pending').length;
+  const initials=(p.name||'ST').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('s-avatar-display').textContent=initials;
+}
+
+/* ─── FACULTY INIT ─── */
+function initFaculty(){
+  showPage('faculty');
+  showPanel('f','overview',document.querySelector('#faculty-sidebar .sidebar-item'));
+}
+function refreshFacultyOverview(){
+  const leaves=getLeaves();
+  const total=leaves.length, appr=leaves.filter(l=>l.status==='approved').length;
+  const pend=leaves.filter(l=>l.status==='pending').length, rej=leaves.filter(l=>l.status==='rejected').length;
+  renderStats('f-stats',[
+    {label:'Total Requests',value:total,icon:'fa-inbox',color:'indigo'},
+    {label:'Approved',value:appr,icon:'fa-check-circle',color:'emerald'},
+    {label:'Pending',value:pend,icon:'fa-clock',color:'amber'},
+    {label:'Rejected',value:rej,icon:'fa-times-circle',color:'rose'},
+  ]);
+  // Pending table
+  const pending=leaves.filter(l=>l.status==='pending');
+  const tbody=document.getElementById('f-pending-table');
+  tbody.innerHTML=pending.length?pending.map(l=>`
+    <tr><td><div style="display:flex;align-items:center;gap:.6rem">
+      <div class="avatar" style="width:30px;height:30px;font-size:.65rem">${l.student.split(' ').map(n=>n[0]).join('').slice(0,2)}</div>${l.student}</div></td>
+    <td>${l.type}</td><td>${l.from}</td><td>${l.to}</td><td>${daysBetween(l.from,l.to)}</td>
+    <td><button class="btn btn-primary btn-sm" onclick="openDecision(${l.id})"><i class="fas fa-gavel"></i> Decide</button></td>
+    </tr>`).join(''):`<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:2rem">No pending requests</td></tr>`;
+  renderFacultyCharts(total,appr,pend,rej,leaves);
+}
+
+function renderFacultyCharts(total,appr,pend,rej,leaves){
+  destroyChart('fLine'); destroyChart('fPie');
+  const isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  const grid=isDark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.07)';
+  const lc=isDark?'#94a3b8':'#64748b';
+  // Monthly data (last 6 months)
+  const months=[]; const mData=[];
+  for(let i=5;i>=0;i--){
+    const d=new Date(); d.setMonth(d.getMonth()-i);
+    months.push(d.toLocaleString('default',{month:'short'}));
+    mData.push(leaves.filter(l=>new Date(l.from).getMonth()===d.getMonth()).length);
+  }
+  const ctxL=document.getElementById('fLine').getContext('2d');
+  chartInstances['fLine']=new Chart(ctxL,{type:'line',data:{
+    labels:months,
+    datasets:[{label:'Requests',data:mData,borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,0.12)',fill:true,tension:0.4,pointBackgroundColor:'#6366f1',pointRadius:4}]
+  },options:{plugins:{legend:{labels:{color:lc,font:{size:11}}}},scales:{x:{ticks:{color:lc},grid:{color:grid}},y:{ticks:{color:lc},grid:{color:grid}}},responsive:true}});
+  const typeCounts=TYPES.map(t=>leaves.filter(l=>l.type===t).length);
+  const ctxP=document.getElementById('fPie').getContext('2d');
+  chartInstances['fPie']=new Chart(ctxP,{type:'pie',data:{
+    labels:TYPES.map(t=>t.split(' ')[0]),
+    datasets:[{data:typeCounts,backgroundColor:['#6366f1','#14b8a6','#f59e0b','#f43f5e','#10b981','#8b5cf6'],borderWidth:0}]
+  },options:{plugins:{legend:{labels:{color:lc,font:{size:10}}}},responsive:true}});
+}
+
+/* ─── FACULTY TABLE ─── */
+function renderFacultyTable(){
+  const search=(document.getElementById('f-search').value||'').toLowerCase();
+  const fs=document.getElementById('f-filter-status').value;
+  const ft=document.getElementById('f-filter-type').value;
+  let leaves=getLeaves();
+  if(search) leaves=leaves.filter(l=>l.student.toLowerCase().includes(search)||l.type.toLowerCase().includes(search));
+  if(fs) leaves=leaves.filter(l=>l.status===fs);
+  if(ft) leaves=leaves.filter(l=>l.type===ft);
+  const tbody=document.getElementById('f-all-table');
+  tbody.innerHTML=leaves.length?leaves.map(l=>`
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:.6rem">
+        <div class="avatar" style="width:30px;height:30px;font-size:.65rem">${l.student.split(' ').map(n=>n[0]).join('').slice(0,2)}</div>
+        <div><div style="font-size:.83rem;font-weight:600">${l.student}</div><div style="font-size:.72rem;color:var(--text-dim)">${l.studentId}</div></div>
+      </div></td>
+      <td style="font-size:.82rem">${l.type}</td>
+      <td style="font-size:.82rem">${l.from}</td>
+      <td style="font-size:.82rem">${l.to}</td>
+      <td style="font-size:.82rem;font-family:'JetBrains Mono',monospace">${daysBetween(l.from,l.to)}</td>
+      <td style="max-width:160px;font-size:.79rem;color:var(--text-muted)">${l.reason.slice(0,60)}${l.reason.length>60?'…':''}</td>
+      <td><span class="badge badge-${l.status}">${l.status}</span></td>
+      <td style="max-width:140px">${l.comment?`<div class="comment-box" style="font-size:.76rem;padding:.5rem">${l.comment}</div>`:'—'}</td>
+      <td>
+        ${l.status==='pending'
+          ?`<button class="btn btn-primary btn-sm" onclick="openDecision(${l.id})"><i class="fas fa-gavel"></i></button>`
+          :`<button class="btn btn-outline btn-sm" onclick="resetLeave(${l.id})"><i class="fas fa-undo"></i></button>`}
+      </td>
+    </tr>`).join(''):`<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:2rem">No records found</td></tr>`;
+}
+
+/* ─── DECISION ─── */
+function openDecision(id){
+  activeDecisionId=id;
+  const l=getLeaves().find(x=>x.id===id);
+  document.getElementById('comment-leave-info').innerHTML=`<strong>${l.student}</strong> · ${l.type} · ${l.from} → ${l.to} (${daysBetween(l.from,l.to)} days)`;
+  document.getElementById('faculty-comment').value='';
+  document.querySelectorAll('input[name="decision"]').forEach(r=>r.checked=false);
+  document.getElementById('comment-modal').classList.add('open');
+}
+function closeCommentModal(){ document.getElementById('comment-modal').classList.remove('open'); activeDecisionId=null }
+function submitDecision(){
+  const decision=document.querySelector('input[name="decision"]:checked');
+  if(!decision){toast('Please select a decision','error');return}
+  const comment=document.getElementById('faculty-comment').value.trim()||'';
+  const leaves=getLeaves();
+  const idx=leaves.findIndex(l=>l.id===activeDecisionId);
+  if(idx<0) return;
+  leaves[idx].status=decision.value;
+  leaves[idx].comment=comment||(decision.value==='approved'?'Approved by faculty':'Rejected by faculty');
+  setLeaves(leaves);
+  closeCommentModal();
+  toast(`Leave ${decision.value}!`,decision.value==='approved'?'success':'error');
+  addNotif(`Leave ${decision.value} for ${leaves[idx].student}`,'info');
+  refreshFacultyOverview(); renderFacultyTable();
+}
+function resetLeave(id){
+  const leaves=getLeaves(); const idx=leaves.findIndex(l=>l.id===id);
+  if(idx<0) return;
+  leaves[idx].status='pending'; leaves[idx].comment='';
+  setLeaves(leaves); toast('Leave reset to pending','info');
+  renderFacultyTable(); refreshFacultyOverview();
+}
+
+/* ─── ANALYTICS ─── */
+function renderAnalytics(){
+  const leaves=getLeaves();
+  const total=leaves.length, appr=leaves.filter(l=>l.status==='approved').length;
+  const pend=leaves.filter(l=>l.status==='pending').length, rej=leaves.filter(l=>l.status==='rejected').length;
+  renderStats('f-stats-2',[
+    {label:'Total Requests',value:total,icon:'fa-inbox',color:'indigo'},
+    {label:'Approval Rate',value:total?Math.round(appr/total*100)+'%':'0%',icon:'fa-percentage',color:'emerald'},
+    {label:'Avg Days/Leave',value:leaves.length?Math.round(leaves.reduce((s,l)=>s+daysBetween(l.from,l.to),0)/leaves.length):0,icon:'fa-calendar-day',color:'amber'},
+    {label:'Rejection Rate',value:total?Math.round(rej/total*100)+'%':'0%',icon:'fa-ban',color:'rose'},
+  ]);
+  destroyChart('fBar2'); destroyChart('fDoughnut2');
+  const isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  const grid=isDark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.07)';
+  const lc=isDark?'#94a3b8':'#64748b';
+  const months=[]; const mAppr=[]; const mRej=[];
+  for(let i=5;i>=0;i--){
+    const d=new Date(); d.setMonth(d.getMonth()-i);
+    months.push(d.toLocaleString('default',{month:'short'}));
+    const ml=leaves.filter(l=>new Date(l.from).getMonth()===d.getMonth());
+    mAppr.push(ml.filter(l=>l.status==='approved').length);
+    mRej.push(ml.filter(l=>l.status==='rejected').length);
+  }
+  const ctx1=document.getElementById('fBar2').getContext('2d');
+  chartInstances['fBar2']=new Chart(ctx1,{type:'bar',data:{
+    labels:months,
+    datasets:[
+      {label:'Approved',data:mAppr,backgroundColor:'rgba(16,185,129,0.75)',borderRadius:6,borderWidth:0},
+      {label:'Rejected',data:mRej,backgroundColor:'rgba(244,63,94,0.75)',borderRadius:6,borderWidth:0}
+    ]
+  },options:{plugins:{legend:{labels:{color:lc,font:{size:11}}}},scales:{x:{ticks:{color:lc},grid:{color:grid}},y:{ticks:{color:lc},grid:{color:grid}}},responsive:true}});
+  const typeCounts=TYPES.map(t=>leaves.filter(l=>l.type===t).length);
+  const ctx2=document.getElementById('fDoughnut2').getContext('2d');
+  chartInstances['fDoughnut2']=new Chart(ctx2,{type:'doughnut',data:{
+    labels:TYPES,
+    datasets:[{data:typeCounts,backgroundColor:['#6366f1','#14b8a6','#f59e0b','#f43f5e','#10b981','#8b5cf6'],borderWidth:0,hoverOffset:8}]
+  },options:{plugins:{legend:{labels:{color:lc,font:{size:10}}}},cutout:'65%',responsive:true}});
+}
+
+/* ─── STATS RENDERER ─── */
+function renderStats(containerId,items){
+  document.getElementById(containerId).innerHTML=items.map(s=>`
+    <div class="stat-card ${s.color}">
+      <div class="stat-icon ${s.color}"><i class="fas ${s.icon}"></i></div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>`).join('');
+}
+
+/* ─── PROFILE EDIT ─── */
+function openProfileEdit(role){
+  const r=role||currentRole;
+  const p=getProfile(r);
+  document.getElementById('p-name').value=p.name||'';
+  document.getElementById('p-id').value=p.id||'';
+  document.getElementById('p-dept').value=p.dept||'';
+  document.getElementById('p-email').value=p.email||'';
+  document.getElementById('p-phone').value=p.phone||'';
+  document.getElementById('profile-modal').dataset.role=r;
+  document.getElementById('profile-modal').classList.add('open');
+}
+function saveProfile(){
+  const r=document.getElementById('profile-modal').dataset.role;
+  const p={
+    name:document.getElementById('p-name').value,
+    id:document.getElementById('p-id').value,
+    dept:document.getElementById('p-dept').value,
+    email:document.getElementById('p-email').value,
+    phone:document.getElementById('p-phone').value,
+  };
+  setProfile(r,p);
+  closeModal('profile-modal');
+  toast('Profile updated!','success');
+  if(r==='student') renderStudentProfile();
+  else renderFacultyProfile();
+}
+
+function renderFacultyProfile(){
+  const leaves=getLeaves();
+  document.getElementById('f-p-total').textContent=leaves.filter(l=>l.status!=='pending').length;
+  document.getElementById('f-p-approved').textContent=leaves.filter(l=>l.status==='approved').length;
+  document.getElementById('f-p-rejected').textContent=leaves.filter(l=>l.status==='rejected').length;
+  const p=getProfile('faculty');
+  document.getElementById('f-p-name').textContent=p.name||'Dr. Faculty';
+}
+
+/* ─── CHART UTILS ─── */
+function destroyChart(id){ if(chartInstances[id]){chartInstances[id].destroy();delete chartInstances[id]} }
+function refreshCharts(){
+  // Refresh visible charts after theme change
+  if(currentRole==='student') refreshStudentOverview();
+  if(currentRole==='faculty') refreshFacultyOverview();
+}
+
+/* ─── EXPORT PDF (print-based) ─── */
+function exportPDF(role){
+  const leaves=role==='student'?getLeaves().filter(l=>l.selfStudent||l.studentId===getProfile('student').id):getLeaves();
+  const p=role==='student'?getProfile('student'):getProfile('faculty');
+  const rows=leaves.map(l=>`<tr><td>${l.student}</td><td>${l.type}</td><td>${l.from}</td><td>${l.to}</td><td>${daysBetween(l.from,l.to)}</td><td>${l.status.toUpperCase()}</td><td>${l.comment||'—'}</td></tr>`).join('');
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>Leave Report</title>
+  <style>body{font-family:sans-serif;padding:2rem;color:#111}h1{color:#6366f1;margin-bottom:.25rem}p{color:#64748b;font-size:.85rem}table{width:100%;border-collapse:collapse;margin-top:1.5rem;font-size:.83rem}th{background:#6366f1;color:#fff;padding:.6rem .8rem;text-align:left}td{padding:.55rem .8rem;border-bottom:1px solid #e2e8f0}tr:nth-child(even){background:#f8fafc}</style>
+  </head><body>
+  <h1>LeaveSync — Leave Report</h1>
+  <p>Generated for: ${p.name||'User'} · ${new Date().toLocaleDateString()}</p>
+  <table><thead><tr><th>Student</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Comment</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <script>window.print();window.close()<\/script></body></html>`);
+  toast('Opening print dialog…','info');
+}
+
+/* ─── INIT ─── */
+window.addEventListener('load',()=>{
+  loadTheme(); seedData(); updateNotifBadge();
+  const d=new Date(); calMonth=d.getMonth(); calYear=d.getFullYear();
+  setTimeout(()=>{
+    document.getElementById('loader').classList.add('hidden');
+    toast('Welcome to LeaveSync!','success',3000);
+  },1200);
+});
+</script>
+</body>
+</html>
